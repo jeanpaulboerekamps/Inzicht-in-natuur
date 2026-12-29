@@ -1,4 +1,4 @@
-INZICHT IN NATUUR — versie 0.2
+INZICHT IN NATUUR — versie 0.3
 
 INSTALLATIE (GitHub Pages)
 1. Gebruik je bestaande GitHub-repository Inzicht-in-natuur. Voor een update vervang je de vier bestanden uit de ZIP.
@@ -26,8 +26,19 @@ BEPERKINGEN EERSTE PROTOTYPE
 - Browseropslag is lokaal en kan door de browser gewist worden. De applicatie blijft niet rekenen als het tabblad gesloten is.
 - Eerste versie met soortenkaarten, nu inclusief taxonomische sortering en eigen foto’s; andere overzichten (wereldkaart, jaarcyclus, taxonomische collages etc.) zijn nog niet geïmplementeerd.
 
-UPDATE V0.2
+UPDATE V0.2 (behouden)
 - Bestaande IndexedDB-cache van v0.1 blijft behouden; taxonomie en eigen fotobronnen worden hieraan toegevoegd.
 - Nieuwe sortering is optioneel. Het ophalen van de stamboom voor zeer grote groepen kan even duren; de fotokaarten blijven beschikbaar.
 - Eigen foto’s worden per zichtbare soort in batches geladen; waar nodig wordt individueel nagezocht.
 - In de browser is geen harde offline fotogarantie.
+
+UPDATE V0.3 — WERELDWIJDE VERSPREIDING
+- Zeven labels op iedere fotokaart: EU Europa, AZ Azië, NA Noord-Amerika, MA Midden-Amerika, ZA Zuid-Amerika, AF Afrika, OC Oceanië.
+- Blauw = waargenomen op iNaturalist; lichtgrijs = niet gevonden in een volledig opgehaalde regionale soortenlijst; vraagteken = niet bekend of onvolledig opgehaald.
+- De verspreiding betreft alle openbare waarnemingen met dezelfde kwaliteitsfilter, ook bij Mijn waarnemingen. De groene/rode soortomlijning houdt de bestaande betekenis.
+- Midden-Amerika omvat Mexico, de landengte en het Caribisch gebied; die gebieden worden uitgesloten uit de Noord- en Zuid-Amerikaanse opvragen. Bermuda behoort in deze indeling tot Noord-Amerika.
+- Regio's gebruiken iNaturalist Standard Places met geografische grenzen. De standaardcontinenten omvatten land en kustzone, niet alle open oceanen; locaties zonder bruikbare geografische gegevens leveren geen regionaal signaal op.
+- De regiofilter toont alleen bevestigde soorten; zolang de lijst niet compleet is verschijnt een voortgangsmelding. Globale waarnemingsaantallen op kaarten en bovenaan blijven ongewijzigd. CSV bevat de gefilterde lijst én zeven regiokolommen.
+- Regionale gegevens worden per geselecteerde taxongroep, kwaliteitsfilter en regio op de achtergrond opgehaald en lokaal per pagina opgeslagen. Bij heropening worden eerdere resultaten hergebruikt. Actueel ophalen start een nieuwe reeks momentopnames. Bij een onderbreking kun je de onvolledige regio's hervatten; bij de 10.000-resultatengrens kies je een kleinere taxongroep.
+- Geen claim over natuurlijke verspreiding: incidentele, geïntroduceerde, in gevangenschap waargenomen of verkeerd geïdentificeerde exemplaren kunnen in de openbare waarnemingen zitten.
+- Bron geografische grenzen: https://www.inaturalist.org/pages/standard+places ; API: https://api.inaturalist.org/v1/docs/ .
