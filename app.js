@@ -86,12 +86,12 @@ function schedulePhotos(watches){
 const MIDDLE_PLACES=[6793,6953,6940,6929,7563,6925,6924,7003,10281,10283,8359,7313,10285,8360,10318,7488,6944,10408,9184,6931,9992,8177,7526,8748,10305,10304,6848,51356,10297,10300,51360,10317,10411,7375,7315,10319].join(',');
 const REGIONS=[{id:'EU',name:'Europa',place:'97391'},{id:'AZ',name:'Azië',place:'97395'},{id:'NA',name:'Noord-Amerika',place:'97394',exclude:MIDDLE_PLACES},{id:'MA',name:'Midden-Amerika',place:MIDDLE_PLACES},{id:'ZA',name:'Zuid-Amerika',place:'97389',exclude:MIDDLE_PLACES},{id:'AF',name:'Afrika',place:'97392'},{id:'OC',name:'Oceanië',place:'97393'}];
 const regionResults=new Map();let regionTask=null;
-function regionKey(view,reg){return 'region-v03:'+JSON.stringify([Number(view.spec.id),view.spec.quality,reg.id])}
+function regionKey(view,reg){return 'region-v031:'+JSON.stringify([Number(view.spec.id),view.spec.quality,reg.id])}
 function regionRecord(view,id){if(!view)return null;const reg=REGIONS.find(x=>x.id===id);if(!reg||view.regionRefresh?.has(id))return null;return regionResults.get(regionKey(view,reg))||null}
 function regionState(view,row,id){const d=regionRecord(view,id);if(!d)return 'unknown';if(d.set.has(Number(row.taxon.id)))return 'yes';return d.complete&&rankValue(row.taxon)<=10?'no':'unknown'}
 function restoreRegion(d){if(!d||!Array.isArray(d.ids)||!Number.isInteger(d.next)||d.next<1)return null;return {...d,set:new Set(d.ids.map(Number)),leaves:new Set((d.leaves||d.ids).map(Number))}}
 function packRegion(d){return {ids:[...d.set],leaves:[...d.leaves],next:d.next,total:d.total,loaded:d.loaded,complete:d.complete,limited:!!d.limited,date:d.date,error:d.error||null}}
-function renderRegionBar(bar,row){bar.replaceChildren();for(const reg of REGIONS){const state=regionState(current,row,reg.id),msg=state==='yes'?'Waargenomen op iNaturalist':state==='no'?'Niet gevonden in de opgehaalde gegevens':'Nog onbekend';const tag=el('span','region-chip '+state,reg.id+(state==='unknown'?'?':''));tag.title=reg.name+' — '+msg;tag.setAttribute('aria-label',tag.title);bar.append(tag)}}
+function renderRegionBar(bar,row){bar.replaceChildren();for(const reg of REGIONS){const state=regionState(current,row,reg.id),msg=state==='yes'?'Controleerbare waarneming op iNaturalist':state==='no'?'Geen controleerbare waarnemingen gevonden':'Nog onbekend';const tag=el('span','region-chip '+state,reg.id+(state==='unknown'?'?':''));tag.title=reg.name+' — '+msg;tag.setAttribute('aria-label',tag.title);bar.append(tag)}}
 function cancelRegions(){if(regionTask){regionTask.controller.abort();regionTask=null}hide('regionProgress',true);hide('retryRegions',true)}
 function scheduleRegions(cards){
   if(!current)return;let task=regionTask;if(!task||task.view!==current||task.controller.signal.aborted){cancelRegions();task={view:current,controller:new AbortController(),cards:[],running:false,attempted:new Set()};regionTask=task}task.cards=cards;if(task.running)return;
@@ -108,7 +108,7 @@ function scheduleRegions(cards){
       const list=remaining();if(!list.length)break;const preferred=$('regionFilter').value,reg=list.find(r=>r.id===preferred)||list[0],key=regionKey(view,reg);task.attempted.add(reg.id);
       let d=regionRecord(view,reg.id);if(!d){d={set:new Set(),leaves:new Set(),next:1,total:null,loaded:0,complete:false,limited:false,date:new Date().toISOString(),error:null};regionResults.set(key,d);view.regionRefresh?.delete(reg.id);await write(key,packRegion(d));if(!alive())return;display(reg)}
       try{d.error=null;for(let page=d.next;page<=Math.ceil(MAX/PAGE);page++){
-        if(!alive())return;const params={taxon_id:view.spec.id,place_id:reg.place,not_in_place:reg.exclude||'',quality_grade:view.spec.quality,locale:'nl',per_page:PAGE,page};const raw=await api('/observations/species_counts',params,signal);if(!alive())return;
+        if(!alive())return;const params={taxon_id:view.spec.id,place_id:reg.place,not_in_place:reg.exclude||'',verifiable:'true',quality_grade:view.spec.quality,locale:'nl',per_page:PAGE,page};const raw=await api('/observations/species_counts',params,signal);if(!alive())return;
         if(page===1)d.total=Number.isFinite(raw.total_results)?raw.total_results:null;
         const pageIds=raw.results.map(x=>Number(x.taxon?.id)).filter(id=>Number.isInteger(id)&&id>0);const prevCount=d.leaves.size;
         for(const x of raw.results){const t=x.taxon;if(!t?.id)continue;d.leaves.add(Number(t.id));d.set.add(Number(t.id));if(rankValue(t)<10&&Array.isArray(t.ancestor_ids))for(const id of t.ancestor_ids)d.set.add(Number(id))}
