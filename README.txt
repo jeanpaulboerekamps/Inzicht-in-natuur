@@ -1,4 +1,4 @@
-INZICHT IN NATUUR — versie 0.3.1
+INZICHT IN NATUUR — versie 0.3.2
 
 INSTALLATIE (GitHub Pages)
 1. Gebruik je bestaande GitHub-repository Inzicht-in-natuur. Voor een update vervang je de vier bestanden uit de ZIP.
@@ -47,3 +47,9 @@ CORRECTIE V0.3.1
 - De regiolijsten gebruiken verifiable=true. Daardoor tellen Casual-waarnemingen niet langer mee als bewijs van verspreiding. Bij selectie Research Grade wordt bovendien quality_grade=research toegepast. De overige soortenlijsten en persoonlijke aantallen blijven ongewijzigd.
 - Nieuwe cacheversie uitsluitend voor regiogegevens: de oude verspreidingslijsten worden genegeerd en automatisch opnieuw opgehaald. Taxonomie, eigen foto's en bestaande soortenlijsten blijven behouden. Cache wissen is niet nodig.
 - Controleerbare waarnemingen kunnen nog altijd een onjuiste determinatie bevatten; de labels zijn geen bewijs van natuurlijke verspreiding.
+
+CORRECTIE V0.3.2 — CONSISTENTE SOORTENTELLING
+- De API species_counts levert naast soorten ook hogere taxa zonder onderliggende waargenomen soorten voor de betreffende selectie, en soms hybriden. Deze zijn geen afzonderlijke soorten.
+- Beide weergaven tellen uitsluitend rijen met taxonomische rang species. Waarnemingsaantallen zijn de som van die soortenrijen, niet alle waarnemingen op hogere taxonomische niveaus. iNaturalist groepeert infraspecifieke waarnemingen doorgaans onder de soort.
+- Persoonlijke soorten worden uit dezelfde persoonlijke lijst bepaald, ongeacht weergave; een eigen soort die ontbreekt in een onvolledige of oudere wereldlijst blijft zichtbaar met onbekend wereldwijd aantal en een melding. Het wereldwijde totaal is dan een ondergrens.
+- Geen extra API-opvragen. Bestaande soortenlijsten, taxonomie, foto’s en regionale cache blijven behouden.
