@@ -1,4 +1,4 @@
-INZICHT IN NATUUR — versie 0.3.2
+INZICHT IN NATUUR — versie 0.3.3
 
 INSTALLATIE (GitHub Pages)
 1. Gebruik je bestaande GitHub-repository Inzicht-in-natuur. Voor een update vervang je de vier bestanden uit de ZIP.
@@ -53,3 +53,7 @@ CORRECTIE V0.3.2 — CONSISTENTE SOORTENTELLING
 - Beide weergaven tellen uitsluitend rijen met taxonomische rang species. Waarnemingsaantallen zijn de som van die soortenrijen, niet alle waarnemingen op hogere taxonomische niveaus. iNaturalist groepeert infraspecifieke waarnemingen doorgaans onder de soort.
 - Persoonlijke soorten worden uit dezelfde persoonlijke lijst bepaald, ongeacht weergave; een eigen soort die ontbreekt in een onvolledige of oudere wereldlijst blijft zichtbaar met onbekend wereldwijd aantal en een melding. Het wereldwijde totaal is dan een ondergrens.
 - Geen extra API-opvragen. Bestaande soortenlijsten, taxonomie, foto’s en regionale cache blijven behouden.
+
+CORRECTIE V0.3.3 — ALLEEN ACTIEVE SOORTEN
+- Inactieve taxonrecords worden uitgesloten van beide soortenlijsten, persoonlijke tellingen, kaarten en CSV. Oude taxa worden niet automatisch samengevoegd met nieuwe.
+- De API levert is_active direct mee in de soortenlijst. Nieuwe cacheversie voor de soortenlijsten omdat eerdere versies dit veld niet bewaarden; lijsten worden eenmalig opnieuw opgehaald. Geen extra verzoeken per soort. De taxonomie-, foto- en regionale caches blijven behouden.
