@@ -1,4 +1,4 @@
-INZICHT IN NATUUR — versie 0.3.3
+INZICHT IN NATUUR — versie 0.3.4
 
 INSTALLATIE (GitHub Pages)
 1. Gebruik je bestaande GitHub-repository Inzicht-in-natuur. Voor een update vervang je de vier bestanden uit de ZIP.
@@ -57,3 +57,10 @@ CORRECTIE V0.3.2 — CONSISTENTE SOORTENTELLING
 CORRECTIE V0.3.3 — ALLEEN ACTIEVE SOORTEN
 - Inactieve taxonrecords worden uitgesloten van beide soortenlijsten, persoonlijke tellingen, kaarten en CSV. Oude taxa worden niet automatisch samengevoegd met nieuwe.
 - De API levert is_active direct mee in de soortenlijst. Nieuwe cacheversie voor de soortenlijsten omdat eerdere versies dit veld niet bewaarden; lijsten worden eenmalig opnieuw opgehaald. Geen extra verzoeken per soort. De taxonomie-, foto- en regionale caches blijven behouden.
+
+UPDATE V0.3.4 — REGIOTOTALEN EN EIGEN LANDCODES
+- Bij een gekozen regio verschijnt naast de wereldtotalen een aparte compacte regioregel. Soorten in regio zijn de actieve soorten uit het huidige overzicht die in die regio controleerbaar op iNaturalist zijn waargenomen. De wereldwijde kaarten en groene/rode omlijning houden hun bestaande betekenis.
+- Waarnemingen in regio zijn werkelijk regionale controleerbare waarnemingen (Casual uitgesloten), in persoonlijke modus alleen eigen waarnemingen. Zelf gezien (overal) betekent eigen soorten uit de regionale lijst, ongeacht waar je ze zag; Zelf gezien in regio betekent dat er ook een eigen controleerbare waarneming in de regio is. Een ≥ geeft een onvolledige lijst aan. De regioregel is onafhankelijk van de tekst- en persoonlijkfilters.
+- Op eigen foto’s staan maximaal drie alfabetische landcodes van alle eigen openbare waarnemingen van de soort in de gekozen soortgroep en kwaliteitsfilter; + bij meer landen, … tijdens ophalen, — bij onbekend land. De foto blijft naar de getoonde waarneming linken, Fotobron blijft zichtbaar. Landcodes gebruiken de officiële iNaturalist Standard Places (admin_level 0) en de meegeleverde plaatscodes: https://www.inaturalist.org/places/inaturalist-places.csv.zip . Geen locatie wordt gegokt op basis van vrije tekst.
+- De eigen waarnemingen worden op de achtergrond per pagina opgehaald voor de gekozen taxongroep, met hervatbare lokale opslag van uitsluitend landcodes/aantallen. De resultaten worden bij Actueel ophalen vernieuwd. Ze kunnen wat langer duren bij zeer grote groepen.
+- De regio-cache verandert eenmalig omdat voortaan ook aantallen worden opgeslagen; algemene soortenlijsten, foto’s en taxonomie blijven behouden.

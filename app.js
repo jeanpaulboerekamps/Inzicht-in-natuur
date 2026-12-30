@@ -58,7 +58,7 @@ function compareTaxonomy(a,b,root){const x=taxPath(a,root),y=taxPath(b,root);if(
 function compactLineage(t){if(!Array.isArray(t.ancestors))return null;const p=[...t.ancestors,t].filter(a=>a&&a.id&&a.name).map(a=>({id:Number(a.id),name:a.name,rank:a.rank,rank_level:a.rank_level}));return p.filter((a,i)=>p.findIndex(b=>b.id===a.id)===i)}
 function cancelTaxonomy(){if(taxTask){taxTask.controller.abort();taxTask=null}hide('taxonomyProgress',true);hide('retryTaxonomy',true)}
 function cancelPhotos(){if(photoTask){photoTask.controller.abort();photoTask=null}hide('photoStatus',true)}
-function cancelExtras(){cancelTaxonomy();cancelPhotos();cancelRegions()}
+function cancelExtras(){cancelTaxonomy();cancelPhotos();cancelRegions();cancelGeo()}
 async function writeMany(items){for(const [key,val] of items)memory.set(key,val);try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('cache','readwrite'),st=t.objectStore('cache');for(const [key,val] of items)st.put(val,key);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}catch{storageOK=false}updateCacheState()}
 function ensureTaxonomy(){if(!current||$('sort').value!=='taxonomy')return;if(taxTask?.view===current&&taxTask.mode===current.mode)return;cancelTaxonomy();const view=current,ids=[...new Set(currentRows().map(r=>Number(r.taxon.id)))];if(!ids.length)return;const task={view,mode:current.mode,controller:new AbortController()};taxTask=task;const alive=()=>taxTask===task&&current===view&&$('sort').value==='taxonomy'&&!task.controller.signal.aborted;const progress=(msg,retry=false)=>{if(!alive())return;hide('taxonomyProgress',false);$('taxonomyStatus').textContent=msg;hide('retryTaxonomy',!retry)};
   (async()=>{let errors=0;progress('Taxonomie laden…');for(let i=0;i<ids.length;i+=100){const part=ids.slice(i,i+100).filter(id=>!lineages.has(id));const cached=await Promise.all(part.map(id=>read('lineage-v02:'+id)));if(!alive())return;part.forEach((id,j)=>{if(Array.isArray(cached[j]))lineages.set(id,cached[j])})}
@@ -93,11 +93,11 @@ function schedulePhotos(watches){
 const MIDDLE_PLACES=[6793,6953,6940,6929,7563,6925,6924,7003,10281,10283,8359,7313,10285,8360,10318,7488,6944,10408,9184,6931,9992,8177,7526,8748,10305,10304,6848,51356,10297,10300,51360,10317,10411,7375,7315,10319].join(',');
 const REGIONS=[{id:'EU',name:'Europa',place:'97391'},{id:'AZ',name:'Azië',place:'97395'},{id:'NA',name:'Noord-Amerika',place:'97394',exclude:MIDDLE_PLACES},{id:'MA',name:'Midden-Amerika',place:MIDDLE_PLACES},{id:'ZA',name:'Zuid-Amerika',place:'97389',exclude:MIDDLE_PLACES},{id:'AF',name:'Afrika',place:'97392'},{id:'OC',name:'Oceanië',place:'97393'}];
 const regionResults=new Map();let regionTask=null;
-function regionKey(view,reg){return 'region-v031:'+JSON.stringify([Number(view.spec.id),view.spec.quality,reg.id])}
+function regionKey(view,reg){return 'region-v034:'+JSON.stringify([Number(view.spec.id),view.spec.quality,reg.id])}
 function regionRecord(view,id){if(!view)return null;const reg=REGIONS.find(x=>x.id===id);if(!reg||view.regionRefresh?.has(id))return null;return regionResults.get(regionKey(view,reg))||null}
 function regionState(view,row,id){const d=regionRecord(view,id);if(!d)return 'unknown';if(d.set.has(Number(row.taxon.id)))return 'yes';return d.complete&&rankValue(row.taxon)<=10?'no':'unknown'}
-function restoreRegion(d){if(!d||!Array.isArray(d.ids)||!Number.isInteger(d.next)||d.next<1)return null;return {...d,set:new Set(d.ids.map(Number)),leaves:new Set((d.leaves||d.ids).map(Number))}}
-function packRegion(d){return {ids:[...d.set],leaves:[...d.leaves],next:d.next,total:d.total,loaded:d.loaded,complete:d.complete,limited:!!d.limited,date:d.date,error:d.error||null}}
+function restoreRegion(d){if(!d||!Array.isArray(d.ids)||!Number.isInteger(d.next)||d.next<1)return null;return {...d,set:new Set(d.ids.map(Number)),leaves:new Set((d.leaves||d.ids).map(Number)),counts:new Map(d.counts||[])}}
+function packRegion(d){return {ids:[...d.set],leaves:[...d.leaves],counts:[...d.counts],next:d.next,total:d.total,loaded:d.loaded,complete:d.complete,limited:!!d.limited,date:d.date,error:d.error||null}}
 function renderRegionBar(bar,row){bar.replaceChildren();for(const reg of REGIONS){const state=regionState(current,row,reg.id),msg=state==='yes'?'Controleerbare waarneming op iNaturalist':state==='no'?'Geen controleerbare waarnemingen gevonden':'Nog onbekend';const tag=el('span','region-chip '+state,reg.id+(state==='unknown'?'?':''));tag.title=reg.name+' — '+msg;tag.setAttribute('aria-label',tag.title);bar.append(tag)}}
 function cancelRegions(){if(regionTask){regionTask.controller.abort();regionTask=null}hide('regionProgress',true);hide('retryRegions',true)}
 function scheduleRegions(cards){
@@ -113,12 +113,12 @@ function scheduleRegions(cards){
     for(const reg of REGIONS){if(!alive())return;const key=regionKey(view,reg);if(view.regionRefresh?.has(reg.id))continue;if(!regionResults.has(key)){const cached=restoreRegion(await read(key));if(!alive())return;if(cached){regionResults.set(key,cached);display(reg)}}}
     while(alive()){
       const list=remaining();if(!list.length)break;const preferred=$('regionFilter').value,reg=list.find(r=>r.id===preferred)||list[0],key=regionKey(view,reg);task.attempted.add(reg.id);
-      let d=regionRecord(view,reg.id);if(!d){d={set:new Set(),leaves:new Set(),next:1,total:null,loaded:0,complete:false,limited:false,date:new Date().toISOString(),error:null};regionResults.set(key,d);view.regionRefresh?.delete(reg.id);await write(key,packRegion(d));if(!alive())return;display(reg)}
+      let d=regionRecord(view,reg.id);if(!d){d={set:new Set(),leaves:new Set(),counts:new Map(),next:1,total:null,loaded:0,complete:false,limited:false,date:new Date().toISOString(),error:null};regionResults.set(key,d);view.regionRefresh?.delete(reg.id);await write(key,packRegion(d));if(!alive())return;display(reg)}
       try{d.error=null;for(let page=d.next;page<=Math.ceil(MAX/PAGE);page++){
         if(!alive())return;const params={taxon_id:view.spec.id,place_id:reg.place,not_in_place:reg.exclude||'',verifiable:'true',quality_grade:view.spec.quality,locale:'nl',per_page:PAGE,page};const raw=await api('/observations/species_counts',params,signal);if(!alive())return;
         if(page===1)d.total=Number.isFinite(raw.total_results)?raw.total_results:null;
         const pageIds=raw.results.map(x=>Number(x.taxon?.id)).filter(id=>Number.isInteger(id)&&id>0);const prevCount=d.leaves.size;
-        for(const x of raw.results){const t=x.taxon;if(!t?.id)continue;d.leaves.add(Number(t.id));d.set.add(Number(t.id));if(rankValue(t)<10&&Array.isArray(t.ancestor_ids))for(const id of t.ancestor_ids)d.set.add(Number(id))}
+        for(const x of raw.results){const t=x.taxon;if(!t?.id)continue;d.leaves.add(Number(t.id));if(t.is_active!==true)continue;if(t.rank==='species'){d.set.add(Number(t.id));d.counts.set(Number(t.id),Number(x.count)||0)}}
         d.loaded=d.leaves.size;d.next=page+1;const expected=d.total!==null?d.leaves.size>=d.total:raw.results.length<PAGE;d.complete=pageIds.length===raw.results.length&&expected;
         // Missing/duplicated pages and the API's 10,000-result cap cannot establish absence.
         if(!d.complete&&(raw.results.length<PAGE||d.leaves.size===prevCount||d.loaded>=MAX||page===Math.ceil(MAX/PAGE))){d.error='Onvolledige API-resultaten';d.limited=d.loaded>=MAX||page===Math.ceil(MAX/PAGE);if(!d.limited)d.next=page;await write(key,packRegion(d));if(!alive())return;display(reg);break}
@@ -129,6 +129,56 @@ function scheduleRegions(cards){
 }
 $('retryRegions').addEventListener('click',()=>{cancelRegions();renderGallery()});
 
+// Landcodes: iNaturalist Standard Places, admin_level=0, code uit de openbare plaatsenlijst.
+// Alleen landcodes en geaggregeerde aantallen worden lokaal bewaard, geen coördinaten.
+const COUNTRY_CODES={"7887":"TW","8264":"CZ","6949":"GF","8514":"LR","8857":"GE","9445":"CV","8421":"KM","8004":"CI","6968":"UG","7145":"ZM","7042":"KE","8357":"MU","8434":"AZ","7142":"RW","8511":"DJ","10307":"NU","6793":"MX","7001":"LA","6929":"HN","6944":"CU","6953":"BZ","10283":"AG","6847":"VN","7841":"TO","7526":"HT","8512":"GN","7143":"SZ","10285":"BB","7513":"PE","8263":"LI","6718":"IE","6774":"ES","7259":"UY","8433":"AM","7783":"MG","7306":"MA","6681":"IN","1":"US","7100":"AO","8515":"NE","7046":"CG","7342":"KZ","7074":"TD","7054":"CD","7055":"EG","9240":"GQ","7133":"MR","7134":"MZ","7144":"TZ","8516":"TG","7082":"VU","7375":"TT","6967":"TH","7563":"SV","7985":"GS","6734":"SG","7358":"SA","6748":"PF","7003":"PA","7076":"PK","6925":"NI","7333":"NF","7155":"MY","6992":"MM","8425":"MV","7077":"LK","7334":"WF","7355":"KW","7002":"KH","6737":"JP","9992":"GD","6940":"GT","8177":"GP","7122":"PT","9184":"DM","6924":"CR","7838":"BN","8638":"BM","7313":"BS","7300":"DZ","9319":"TF","7359":"AE","8359":"AW","7352":"UZ","7351":"TM","8509":"BJ","8435":"TJ","8510":"BF","7106":"BI","7081":"SB","7546":"CM","8356":"CF","7315":"TC","7013":"PG","8207":"SY","8208":"ER","7320":"PW","7357":"QA","9753":"PS","6846":"ET","7083":"NC","7112":"GA","8355":"MP","7332":"FJ","8548":"AS","7228":"GH","7190":"AR","7305":"LY","7846":"ML","7141":"NG","8834":"RE","8267":"SK","9173":"ST","6845":"SN","8358":"SC","7487":"SL","7064":"SD","7312":"TN","7182":"CL","7690":"FK","7488":"KY","6931":"DO","7316":"GU","1303":"VE","7613":"HK","7704":"GL","7512":"EC","7254":"PY","7827":"SR","6815":"IL","8504":"WS","8748":"JM","7346":"KG","7833":"JO","7837":"YE","6878":"BR","6783":"BO","8206":"IQ","6873":"PH","7356":"OM","7335":"NP","7347":"MN","8226":"AD","8227":"MC","7196":"CO","6848":"PR","6744":"AU","8859":"ME","7236":"CH","6857":"GB","9213":"VA","8196":"HR","8050":"LV","8228":"SI","7399":"HU","8147":"LU","6712":"CA","7578":"BY","8860":"UA","7599":"SE","7147":"RS","7353":"SJ","8858":"RO","8241":"BG","7800":"PL","7016":"NO","8360":"BQ","7506":"NL","8266":"LT","7207":"DE","7008":"BE","8240":"MT","7020":"FI","7278":"IS","7161":"RU","8142":"GY","8513":"GW","6966":"ID","7616":"CX","6903":"CN","7707":"BT","7341":"AF","7154":"BD","6818":"IR","7113":"MW","7218":"SO","6685":"SH","8505":"AL","8057":"AT","8268":"BA","8051":"DK","8265":"EE","6753":"FR","7094":"GR","6973":"IT","6803":"NZ","6891":"KR","8432":"KP","6986":"ZA","7140":"NA","7105":"BW","8489":"LS","7146":"ZW","10321":"EH","10306":"YT","10319":"VI","10318":"VG","10315":"TV","10311":"PM","10305":"MQ","10304":"MS","10324":"MH","10301":"MO","10300":"LC","10299":"LB","10293":"HM","10288":"CK","10286":"BV","10281":"AI","10316":"UM","10313":"TK","10314":"TL","10317":"VC","10411":"SX","10309":"PN","10308":"NR","10323":"KI","10297":"KN","10408":"CW","10296":"JE","10292":"GI","10282":"AX","10302":"MD","10310":"SM","10291":"GG","10289":"CY","10287":"CC","10295":"IO","10284":"BH","10290":"FO","10294":"IM","10322":"FM","51754":"SS","51356":"BL","54505":"AQ","51360":"MF","10303":"MK","7183":"TR","7063":"GM"};
+const REGION_PLACE_IDS=REGIONS.map(reg=>({...reg,ids:reg.place.split(',').map(Number),excluded:(reg.exclude||'').split(',').filter(Boolean).map(Number)}));
+let geoTask=null;
+function countryCodes(placeIds){return [...new Set((placeIds||[]).map(id=>COUNTRY_CODES[id]).filter(Boolean))].sort()}
+function observationRegions(placeIds){const ids=new Set((placeIds||[]).map(Number));return REGION_PLACE_IDS.filter(reg=>reg.ids.some(id=>ids.has(id))&&!reg.excluded.some(id=>ids.has(id))).map(reg=>reg.id)}
+function geoKey(view){return 'own-geo-v034:'+JSON.stringify([Number(view.spec.id),view.spec.user.toLowerCase(),view.spec.quality,view.mine.date,view.mine.complete,view.mine.rows.length])}
+function geoFor(view,row){return view?.geo?.rows?.[Number(row.taxon.id)]||null}
+function countryBadge(view,row){const codes=Object.keys(geoFor(view,row)?.countries||{}).sort(),complete=!!view?.geo?.complete;return {text:codes.length?codes.slice(0,3).join(' · ')+(codes.length>3?' +':!complete?' …':''):complete?'—':'…',title:'Eigen waarnemingen: '+(codes.length?codes.join(', '):complete?'geen land bekend':'landen laden')+(!complete?' (nog niet volledig geladen)':'')}}
+function collectGeo(data,obs,speciesIds){const t=obs.taxon;if(!t)return;let id=Number(t.id);if(!speciesIds.has(id)){if(rankValue(t)>=10)return;id=(t.ancestor_ids||[]).map(Number).reverse().find(x=>speciesIds.has(x));if(!id)return}
+  const row=data.rows[id]||(data.rows[id]={countries:{},regions:{}}),places=obs.place_ids||[];
+  for(const code of countryCodes(places))row.countries[code]=(row.countries[code]||0)+1;
+  if(obs.quality_grade==='research'||obs.quality_grade==='needs_id')for(const reg of observationRegions(places))row.regions[reg]=(row.regions[reg]||0)+1;
+}
+function cancelGeo(){if(geoTask){geoTask.controller.abort();geoTask=null}hide('geoStatus',true);hide('retryGeo',true)}
+function scheduleGeo(cards){
+  if(!current?.spec.user||!current.mine||current.mine.invalid||!speciesRows(current.mine).length){cancelGeo();return}
+  let task=geoTask;if(!task||task.view!==current||task.controller.signal.aborted){cancelGeo();task={view:current,controller:new AbortController(),cards:[],running:false,attempted:false};geoTask=task}
+  task.cards=cards;const view=task.view,signal=task.controller.signal,alive=()=>geoTask===task&&current===view&&!signal.aborted;
+  const display=()=>{if(!alive())return;for(const c of task.cards)c.geoUpdate?.();renderRegionalMetrics();const done=view.geo?.complete;hide('geoStatus',!!done);$('geoText').textContent=task.error?'Eigen landen niet volledig geladen.': 'Eigen landen laden'+(view.geo?.loaded?' · '+fmt(view.geo.loaded)+' waarnemingen':'')+'…';hide('retryGeo',!task.error)};
+  // A gallery redraw can attach new cards while the same background job is running.
+  display();if(task.running||task.attempted)return;task.running=true;task.attempted=true;
+  (async()=>{const key=geoKey(view);let data=view.geo||await read(key);if(!alive())return;if(!data||!data.rows)data={rows:{},last:0,loaded:0,complete:false};view.geo=data;display();if(data.complete)return;
+    const ids=new Set(speciesRows(view.mine).map(r=>Number(r.taxon.id)));
+    while(alive()&&!data.complete){
+      const params={user_id:view.spec.user,taxon_id:view.spec.id,quality_grade:view.spec.quality,order_by:'id',order:'asc',per_page:200,id_above:data.last||''};
+      const d=await api('/observations',params,signal);if(!alive())return;
+      const page=d.results.filter(o=>Number(o.id)>data.last).sort((a,b)=>Number(a.id)-Number(b.id));
+      for(const o of page){if(Number(o.id)<=data.last)continue;collectGeo(data,o,ids);data.last=Number(o.id);data.loaded++}
+      if(d.results.length<200)data.complete=true;else if(!page.length)throw Error('Geen voortgang bij ophalen van waarnemingen');
+      await write(key,data);if(!alive())return;display();
+    }
+  })().catch(e=>{if(alive()){task.error=e.message;display()}}).finally(()=>{task.running=false;if(alive())display()});
+}
+$('retryGeo').addEventListener('click',()=>{cancelGeo();renderGallery()});
+function renderRegionalMetrics(){
+  const reg=REGIONS.find(r=>r.id===$('regionFilter').value),box=$('regionalMetrics');if(!current||!reg){box.hidden=true;return}
+  box.hidden=false;$('regionalName').textContent=reg.name;
+  const d=regionRecord(current,reg.id),base=current.mode==='all'?current.all:current.mine,rows=currentRows().filter(r=>regionState(current,r,reg.id)==='yes');
+  const incomplete=!d?.complete||!base?.complete, prefix=incomplete?'≥ ':'';
+  $('regionalSpecies').textContent=d?prefix+fmt(rows.length):'…';
+  let obs=0;if(current.mode==='mine'){obs=rows.reduce((n,r)=>n+(geoFor(current,r)?.regions?.[reg.id]||0),0);$('regionalObs').textContent=current.geo?(incomplete||!current.geo.complete?'≥ ':'')+fmt(obs):'…'}else{obs=rows.reduce((n,r)=>n+(d?.counts?.get(Number(r.taxon.id))||0),0);$('regionalObs').textContent=d?prefix+fmt(obs):'…'}
+  const own=rows.filter(r=>r.own>0).length;$('regionalOwn').textContent=current.mine&&d?(incomplete||!current.mine.complete?'≥ ':'')+fmt(own):current.mine?'…':'—';
+  const ownHere=rows.filter(r=>(geoFor(current,r)?.regions?.[reg.id]||0)>0).length;
+  $('regionalOwnHere').textContent=current.mine?current.geo?(incomplete||!current.geo.complete?'≥ ':'')+fmt(ownHere):'…':'—';
+  $('regionalObsLabel').textContent=current.mode==='mine'?'Eigen waarn. in regio':'Waarn. in regio';
+}
+
+
 function shownRows(){const q=$('filter').value.toLocaleLowerCase().trim(), s=$('seenFilter').value, order=$('sort').value, region=$('regionFilter').value||'all';return currentRows().filter(r=>(region==='all'||regionState(current,r,region)==='yes')&&(!q||[name(r.taxon),r.taxon.name].join(' ').toLocaleLowerCase().includes(q))&&(s==='all'||(s==='seen'&&r.own>0)||(s==='unseen'&&r.own===0))).sort((a,b)=>order==='taxonomy'?compareTaxonomy(a,b,current.spec.id):order==='scientific'?a.taxon.name.localeCompare(b.taxon.name):order==='own'?((b.own??-1)-(a.own??-1)||b.count-a.count):b.count-a.count||a.taxon.name.localeCompare(b.taxon.name))}
 function taxonLink(t,txt){const a=el('a','',txt);a.href='https://www.inaturalist.org/taxa/'+encodeURIComponent(t.id);a.target='_blank';a.rel='noopener';return a}
 function speciesCard(r,changes=[]){
@@ -136,14 +186,14 @@ function speciesCard(r,changes=[]){
   const info=el('div','species-info');if(changes.length){const labels=el('div','taxonomy-inline');for(const item of changes)labels.append(el('span','',rank(item)+' · '+item.name));info.append(labels)}
   info.append(taxonLink(t,name(t)));if(t.preferred_common_name)info.append(el('div','latin',t.name));const c=el('div','counts');c.append(el('span','',r.worldUnknown?'Wereldwijd onbekend':fmt(r.count)+' waarn.'));if(current.mode==='all'&&r.own!==null)c.append(el('span','mine',fmt(r.own)+' eigen'));info.append(c);
   const source=el('details','photo-source'),summary=el('summary','','Fotobron'),credit=el('div','credit');source.append(summary,credit);info.append(source);a.append(info);
-  let usingOwn=false;
+  let usingOwn=false, countryTag=null;const cardView=current;function updateCountryTag(){if(!countryTag)return;const b=countryBadge(cardView,r);countryTag.textContent=b.text;countryTag.title=b.title;countryTag.setAttribute('aria-label',b.title)}
   function displayPhoto(record){
-    const own=!!record?.url;usingOwn=own;const photo=own?record:t.default_photo||{};const url=own?safeUrl(photo.url):picture(t);p.href=own?'https://www.inaturalist.org/observations/'+encodeURIComponent(record.observationId):'https://www.inaturalist.org/taxa/'+encodeURIComponent(t.id);p.replaceChildren();credit.replaceChildren();summary.textContent=own?'Eigen foto · fotobron':'Fotobron';
+    const own=!!record?.url;usingOwn=own;countryTag=null;const photo=own?record:t.default_photo||{};const url=own?safeUrl(photo.url):picture(t);p.href=own?'https://www.inaturalist.org/observations/'+encodeURIComponent(record.observationId):'https://www.inaturalist.org/taxa/'+encodeURIComponent(t.id);p.replaceChildren();credit.replaceChildren();summary.textContent=own?'Eigen foto · fotobron':'Fotobron';
     if(url){const img=el('img');img.src=url;img.alt=name(t);img.loading='lazy';img.decoding='async';img.addEventListener('error',()=>{if(own){displayPhoto(null)}else p.replaceChildren(el('div','no-photo','Geen foto beschikbaar'))},{once:true});p.append(img)}else p.append(el('div','no-photo','Geen foto beschikbaar'));
-    if(own){const tag=el('span','own-photo-label','Eigen foto');p.append(tag)}
+    if(own){countryTag=el('span','own-photo-label');p.append(countryTag);updateCountryTag()}
     credit.append(el('div','',photo.attribution||'Naam fotograaf niet meegeleverd door iNaturalist'));if(photo.license_code)credit.append(el('div','',String(photo.license_code).toUpperCase()));const link=el('a','','Bron op iNaturalist');link.href=p.href;link.target='_blank';link.rel='noopener';credit.append(link);source.hidden=!url;
   }
-  const bar=el('div','region-bar');bar.setAttribute('aria-label','Wereldwijde verspreiding');info.append(bar);a.regionUpdate=()=>renderRegionBar(bar,r);a.regionUpdate();const key=photoKey(current,r);const cached=key?personalPhotos.get(key):null;displayPhoto(cached);a.photoUpdate=record=>{if(record?.url&&!usingOwn)displayPhoto(record)};return a;
+  const bar=el('div','region-bar');bar.setAttribute('aria-label','Wereldwijde verspreiding');info.append(bar);a.regionUpdate=()=>renderRegionBar(bar,r);a.regionUpdate();const key=photoKey(current,r);const cached=key?personalPhotos.get(key):null;displayPhoto(cached);a.photoUpdate=record=>{if(record?.url&&!usingOwn)displayPhoto(record)};a.geoUpdate=updateCountryTag;return a;
 }
 function render(){const base=current.mode==='all'?current.all:current.mine;if(!base){hide('output',true);return}hide('welcome',true);hide('output',false);const rows=currentRows(), totalObs=rows.reduce((n,r)=>n+r.count,0), own=speciesRows(current.mine).filter(r=>r.count>0).length,missing=rows.filter(r=>r.worldUnknown).length,excluded=base.rows.length-speciesRows(base).length;$('resultName').textContent=current.spec.name+' · '+(current.mode==='all'?'Alle waarnemingen':'Mijn waarnemingen');const date=new Date(base.date).toLocaleString('nl-NL',{dateStyle:'medium',timeStyle:'short'});$('resultMeta').textContent=(base.complete?'Opgehaald op ':'Onvolledige momentopname · ')+date+' · '+(current.spec.quality==='research'?'Research Grade':'Alle openbare waarnemingen')+(current.spec.user?' · '+current.spec.user:'')+' · Alleen actieve soorten (geen hogere taxa of hybriden).'+(excluded?' '+fmt(excluded)+' overige taxa niet meegeteld.':'')+(missing?' '+fmt(missing)+' eigen soorten ontbreken in de wereldlijst; wereldwijd aantal onbekend. Gebruik Actueel ophalen om beide lijsten te vernieuwen.':'');$('speciesN').textContent=(base.complete?'':'≥ ')+fmt(rows.length);$('obsN').textContent=(base.complete&&!missing?'':'≥ ')+fmt(totalObs);$('ownN').textContent=current.mode==='mine'?((base.complete?'':'≥ ')+fmt(own)):current.mine?(current.mine.complete?'':'≥ ')+fmt(own):'—';$('seenFilter').disabled=current.mode==='mine'||!current.mine;$('sort').querySelector('[value=own]').disabled=current.mode==='mine'||!current.mine;if($('seenFilter').disabled)$('seenFilter').value='all';if($('sort').selectedOptions[0].disabled)$('sort').value='count';renderGallery()}
 function renderGallery(){
@@ -151,7 +201,7 @@ function renderGallery(){
   const rows=shownRows(),visible=rows.slice(0,displayLimit),nodes=[],watches=new Map(),regionWatch=[];let previous=null;
   for(const r of visible){let small=[];if(sorted){const path=taxPath(r,current.spec.id);if(path===null){if(previous!==null||!nodes.length)nodes.push(el('div','taxonomy-heading pending','Taxonomie nog niet beschikbaar'));previous=null}else{const changed=path.slice(commonPrefix(previous||[],path));const high=changed.filter(x=>rankValue(x)>20),low=changed.filter(x=>rankValue(x)<=20);if(high.length){const heading=el('div','taxonomy-heading');for(const item of high){const tag=el('span','taxonomy-part');tag.append(el('small','',rank(item)),el('strong','',item.name));heading.append(tag)}nodes.push(heading)}small=low;previous=path}}
     const card=speciesCard(r,small);nodes.push(card);regionWatch.push(card);const key=photoKey(current,r);if(key)watches.set(key,{row:r,card});}
-  $('gallery').replaceChildren(...nodes);if(!rows.length){const filter=$('regionFilter').value||'all';const d=filter==='all'?null:regionRecord(current,filter);$('gallery').append(el('p','muted',filter!=='all'&&!d?.complete?'Nog geen bevestigde soorten voor deze regio. De regionale gegevens zijn nog niet volledig geladen.':'Geen soorten binnen deze selectie.'))}$('visibleN').textContent=fmt(visible.length)+' van '+fmt(rows.length)+' kaarten';hide('more',visible.length>=rows.length);schedulePhotos(watches);scheduleRegions(regionWatch);
+  $('gallery').replaceChildren(...nodes);if(!rows.length){const filter=$('regionFilter').value||'all';const d=filter==='all'?null:regionRecord(current,filter);$('gallery').append(el('p','muted',filter!=='all'&&!d?.complete?'Nog geen bevestigde soorten voor deze regio. De regionale gegevens zijn nog niet volledig geladen.':'Geen soorten binnen deze selectie.'))}$('visibleN').textContent=fmt(visible.length)+' van '+fmt(rows.length)+' kaarten';hide('more',visible.length>=rows.length);renderRegionalMetrics();schedulePhotos(watches);scheduleRegions(regionWatch);scheduleGeo(regionWatch);
 }
 for(const id of ['filter','sort','seenFilter','regionFilter'])$(id).addEventListener(id==='filter'?'input':'change',()=>{displayLimit=STEP;renderGallery()});$('more').addEventListener('click',()=>{displayLimit+=STEP;renderGallery()});
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
