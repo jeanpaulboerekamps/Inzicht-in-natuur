@@ -1,4 +1,4 @@
-INZICHT IN NATUUR — versie 0.3.4
+INZICHT IN NATUUR — versie 0.3.5
 
 INSTALLATIE (GitHub Pages)
 1. Gebruik je bestaande GitHub-repository Inzicht-in-natuur. Voor een update vervang je de vier bestanden uit de ZIP.
@@ -64,3 +64,10 @@ UPDATE V0.3.4 — REGIOTOTALEN EN EIGEN LANDCODES
 - Op eigen foto’s staan maximaal drie alfabetische landcodes van alle eigen openbare waarnemingen van de soort in de gekozen soortgroep en kwaliteitsfilter; + bij meer landen, … tijdens ophalen, — bij onbekend land. De foto blijft naar de getoonde waarneming linken, Fotobron blijft zichtbaar. Landcodes gebruiken de officiële iNaturalist Standard Places (admin_level 0) en de meegeleverde plaatscodes: https://www.inaturalist.org/places/inaturalist-places.csv.zip . Geen locatie wordt gegokt op basis van vrije tekst.
 - De eigen waarnemingen worden op de achtergrond per pagina opgehaald voor de gekozen taxongroep, met hervatbare lokale opslag van uitsluitend landcodes/aantallen. De resultaten worden bij Actueel ophalen vernieuwd. Ze kunnen wat langer duren bij zeer grote groepen.
 - De regio-cache verandert eenmalig omdat voortaan ook aantallen worden opgeslagen; algemene soortenlijsten, foto’s en taxonomie blijven behouden.
+
+UPDATE V0.3.5 — EIGEN WAARNEMINGEN NOG NIET OP SOORT
+- Alleen bij Mijn waarnemingen + Taxonomie staan eigen openbare waarnemingen met actief taxon boven soortniveau als afzonderlijke okergele kaarten tussen de soorten. Elke kaart gebruikt de eigen foto van die specifieke waarneming, indien aanwezig, en opent de waarneming op iNaturalist. De rang en waarnemingsdatum zijn zichtbaar.
+- Taxonomisch staan deze kaarten na de bekende afstammelingen van het betreffende taxon, bij dezelfde familie, tribus, geslacht of ander bekend niveau. Bij gelijke taxonomie staan nieuwere waarnemingen eerst. Een ontbrekende taxonomie wordt niet gegokt.
+- Het regiofilter gebruikt voor deze afzonderlijke kaarten de locatie van de eigen waarneming, niet de verspreiding van het hogere taxon. De continentlabels voor soorten blijven ongewijzigd. De bestaande soortentotalen worden niet aangepast; het aantal nog niet tot soort gedetermineerde waarnemingen staat apart. Alleen de gekozen kwaliteitsfilter wordt gebruikt.
+- Hetzelfde eigen-waarnemingenverzoek als voor de landcodes levert de benodigde foto, locatiecodes en datum; de achtergrondcache wordt eenmalig opnieuw gevuld en hervat daarna zoals voorheen. Geen extra verzoek per waarneming. De taxonomiecache wordt aangevuld voor nieuwe hogere taxa.
+- CSV bevat de getoonde kaarten, met Type en Waarneming ID; voor ongedetermineerde records zijn regionale velden eigen locaties, geen verspreidingsgegevens.
